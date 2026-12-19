@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cw-postgres
+    environment:
+      POSTGRES_USER: cw_admin
+      POSTGRES_PASSWORD: cw_secret_password
+      POSTGRES_DB: member_management
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./src/database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cw_admin -d member_management"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    build:
+      context: ./src/auth-service
+      dockerfile: Dockerfile
+    container_name: cw-auth-service
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgresql://cw_admin:cw_secret_password@postgres:5432/member_management
+      JWT_SECRET: code_warrior_dev_jwt_secret_2026
+      JWT_EXPIRES_IN: 24h
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

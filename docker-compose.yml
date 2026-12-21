@@ -33,5 +33,23 @@ services:
       postgres:
         condition: service_healthy
 
+  registration-service:
+    build:
+      context: ./src/registration-service
+      dockerfile: Dockerfile
+    container_name: cw-registration-service
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgresql://cw_admin:cw_secret_password@postgres:5432/member_management
+      JWT_SECRET: code_warrior_dev_jwt_secret_2026
+      JWT_EXPIRES_IN: 24h
+    ports:
+      - "3002:3002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
 volumes:
   postgres_data:

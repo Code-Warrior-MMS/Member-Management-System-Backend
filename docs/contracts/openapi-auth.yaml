@@ -1,0 +1,94 @@
+openapi: 3.0.3
+info:
+  title: Code Warrior MMS - Auth & Role Service (C1)
+  version: 1.0.0
+  description: Authentication, JWT verification, and Role-Based Access Control (RBAC) component.
+servers:
+  - url: http://localhost:3001
+paths:
+  /api/auth/register:
+    post:
+      summary: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password]
+              properties:
+                fullName: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 6 }
+      responses:
+        "201":
+          description: User registered successfully
+        "409":
+          description: Email already exists
+  /api/auth/login:
+    post:
+      summary: Authenticate user and return JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200":
+          description: Login successful with accessToken and user profile
+        "401":
+          description: Invalid credentials
+  /api/auth/verify:
+    get:
+      summary: Verify Bearer JWT token
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Token is valid
+        "401":
+          description: Unauthorized
+  /api/users:
+    get:
+      summary: List all users (ADMIN_APPROVER only)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of users
+  /api/users/{id}/role:
+    patch:
+      summary: Update user role or active status (ADMIN_APPROVER only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum: [MEMBER, ADMIN_APPROVER, FINANCE_OFFICER]
+                isActive:
+                  type: boolean
+      responses:
+        "200":
+          description: User updated
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -2,6 +2,7 @@
 -- PostgreSQL 16 Initialization Script
 
 CREATE SCHEMA IF NOT EXISTS auth;
+CREATE SCHEMA IF NOT EXISTS notification;
 
 CREATE TABLE IF NOT EXISTS auth.users (
     id SERIAL PRIMARY KEY,
@@ -23,3 +24,15 @@ VALUES
     ('Sara Tadesse (Finance)', 'finance@codewarrior.org', '$2a$10$ZxFKnmD41yRKD6yUkKBap.lgftY1i33bF1zv6KN/WFGuGdBNwqZEa', 'FINANCE_OFFICER', TRUE),
     ('Dawit Mekonnen (Member)', 'member@codewarrior.org', '$2a$10$ZxFKnmD41yRKD6yUkKBap.lgftY1i33bF1zv6KN/WFGuGdBNwqZEa', 'MEMBER', TRUE)
 ON CONFLICT (email) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS notification.notifications (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    type VARCHAR(64) NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    message TEXT NOT NULL,
+    read_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notification.notifications (user_id);

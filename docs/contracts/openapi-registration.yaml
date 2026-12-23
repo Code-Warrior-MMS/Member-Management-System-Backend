@@ -1,0 +1,145 @@
+openapi: 3.0.3
+info:
+  title: Code Warrior MMS - Member Registration & Digital ID Service (C2)
+  version: 1.0.0
+  description: >
+    Online member registration intake, unique Member ID generation (CW-YYYY-XXXX),
+    member directory lookup, lifecycle status updates, and scannable QR digital member ID cards.
+servers:
+  - url: http://localhost:3002
+paths:
+  /health:
+    get:
+      summary: Service health check
+      responses:
+        "200":
+          description: Service is healthy
+  /api/members:
+    post:
+      summary: Submit a new online member registration application (public)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, tier]
+              properties:
+                fullName: { type: string, maxLength: 120 }
+                email: { type: string, format: email, maxLength: 180 }
+                phone: { type: string, maxLength: 40 }
+                organization: { type: string, maxLength: 120 }
+                tier:
+                  type: string
+                  enum: [STUDENT, REGULAR, CORPORATE]
+                photoUrl: { type: string, description: Optional data URL or synthetic avatar URL }
+      responses:
+        "201":
+          description: Member application created with status PENDING and unique memberId
+        "409":
+          description: Email already registered
+    get:
+      summary: List and filter members (ADMIN_APPROVER or FINANCE_OFFICER)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, ACTIVE, SUSPENDED, EXPIRED, EXITED]
+        - name: tier
+          in: query
+          schema:
+            type: string
+            enum: [STUDENT, REGULAR, CORPORATE]
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of matching members
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+  /api/members/me:
+    get:
+      summary: Get the authenticated member's own membership profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Member profile returned
+        "404":
+          description: No member profile linked to this account
+  /api/members/{id}:
+    get:
+      summary: Get a member profile by numeric id or memberId (e.g. CW-2026-0001)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Member profile
+        "403":
+          description: Forbidden (not owner or staff)
+        "404":
+          description: Member not found
+  /api/members/{id}/qr-card:
+    get:
+      summary: Get Digital Member ID Card payload with scannable PNG QR code data URL
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Digital ID card and QR code data URL
+        "403":
+          description: Forbidden
+        "404":
+          description: Member not found
+  /api/members/{id}/status:
+    patch:
+      summary: Update member lifecycle status and expiry date (ADMIN_APPROVER / approval-service)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [PENDING, APPROVED, ACTIVE, SUSPENDED, EXPIRED, EXITED]
+                expiryDate: { type: string, format: date }
+                approvedAt: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Member status updated
+        "403":
+          description: Forbidden
+        "404":
+          description: Member not found
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

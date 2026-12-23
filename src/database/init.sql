@@ -1,3 +1,5 @@
+-- Code Warrior - P6 Member Management System
+-- PostgreSQL 16 Initialization Script
 -- All data below is 100% synthetic/anonymized for academic demonstration.
 
 CREATE SCHEMA IF NOT EXISTS auth;
@@ -6,6 +8,7 @@ CREATE SCHEMA IF NOT EXISTS workflows;
 CREATE SCHEMA IF NOT EXISTS billing;
 CREATE SCHEMA IF NOT EXISTS payments;
 CREATE SCHEMA IF NOT EXISTS notifications;
+CREATE SCHEMA IF NOT EXISTS notification;
 
 -- C1: auth-service
 CREATE TABLE IF NOT EXISTS auth.users (
@@ -21,6 +24,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
 );
 
 -- Seed synthetic test users (password for all seeded accounts: "Warrior@2026")
+-- Hash generated with bcryptjs (10 rounds)
 INSERT INTO auth.users (full_name, email, password_hash, role, is_active)
 VALUES
     ('Abebe Kebede (Admin)', 'admin@codewarrior.org', '$2a$10$ZxFKnmD41yRKD6yUkKBap.lgftY1i33bF1zv6KN/WFGuGdBNwqZEa', 'ADMIN_APPROVER', TRUE),
@@ -204,5 +208,18 @@ WHERE (SELECT COUNT(*) FROM notifications.messages) = 2;
 INSERT INTO notifications.messages (recipient_email, recipient_role, event_type, title, body, channel, is_read, email_sent)
 SELECT 'biniyam.t@example.org', 'ADMIN_APPROVER', 'renewal.grace_warning', '7-Day Grace Period Active', 'Member CW-2026-0006 is in grace period. 4 days left to settle $50.00 renewal.', 'EMAIL_IN_APP', FALSE, TRUE
 WHERE (SELECT COUNT(*) FROM notifications.messages) = 3;
+
+-- C6: notification-service (in-app notifications written by the service consumer)
+CREATE TABLE IF NOT EXISTS notification.notifications (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    type VARCHAR(64) NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    message TEXT NOT NULL,
+    read_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notification.notifications (user_id);
 
 -- C7: report-service (read-only queries against members.profiles and billing.invoices; no dedicated table)

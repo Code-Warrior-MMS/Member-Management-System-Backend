@@ -17,6 +17,18 @@ services:
       timeout: 5s
       retries: 5
 
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: cw-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   mailpit:
     image: axllent/mailpit:latest
     container_name: cw-mailpit
@@ -125,13 +137,17 @@ services:
     environment:
       PORT: 3006
       DATABASE_URL: postgresql://cw_admin:cw_secret_password@postgres:5432/member_management
-      AUTH_SERVICE_URL: http://auth-service:3001
+      RABBITMQ_URL: amqp://rabbitmq:5672
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
+      MAIL_FROM: notifications@codewarrior.org
+      AUTH_SERVICE_URL: http://auth-service:3001
     ports:
       - "3006:3006"
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       mailpit:
         condition: service_started

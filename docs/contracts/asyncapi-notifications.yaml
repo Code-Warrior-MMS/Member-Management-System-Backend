@@ -1,0 +1,87 @@
+asyncapi: 2.6.0
+info:
+  title: Code Warrior MMS - Notification Service (C6)
+  version: 1.0.0
+  description: |
+    Events consumed by the notification-service over RabbitMQ.
+    Each event triggers an email (via Mailpit SMTP) and an in-app
+    notification stored in PostgreSQL.
+defaultContentType: application/json
+servers:
+  production:
+    url: amqp://rabbitmq:5672
+    protocol: amqp
+    description: RabbitMQ broker (docker-compose service)
+channels:
+  member.approved:
+    description: Emitted by approval-service when a membership is approved
+    publish:
+      operationId: onMemberApproved
+      message:
+        $ref: '#/components/messages/NotificationEvent'
+  member.suspended:
+    description: Emitted by approval-service when a membership is suspended
+    publish:
+      operationId: onMemberSuspended
+      message:
+        $ref: '#/components/messages/NotificationEvent'
+  payment.completed:
+    description: Emitted by payment-adapter when a sandbox payment succeeds
+    publish:
+      operationId: onPaymentCompleted
+      message:
+        $ref: '#/components/messages/NotificationEvent'
+  renewal.due:
+    description: Emitted by plan-fee-service when a membership is expiring
+    publish:
+      operationId: onRenewalDue
+      message:
+        $ref: '#/components/messages/NotificationEvent'
+  renewal.grace_warning:
+    description: Emitted by plan-fee-service during the grace period
+    publish:
+      operationId: onRenewalGraceWarning
+      message:
+        $ref: '#/components/messages/NotificationEvent'
+components:
+  messages:
+    NotificationEvent:
+      name: NotificationEvent
+      summary: Common envelope for all notification events
+      contentType: application/json
+      payload:
+        type: object
+        required: [eventId, type, timestamp, payload]
+        properties:
+          eventId:
+            type: string
+            format: uuid
+          type:
+            type: string
+            enum:
+              - member.approved
+              - member.suspended
+              - payment.completed
+              - renewal.due
+              - renewal.grace_warning
+          timestamp:
+            type: string
+            format: date-time
+          payload:
+            type: object
+            required: [memberId]
+            properties:
+              memberId:
+                type: integer
+              fullName:
+                type: string
+              email:
+                type: string
+                format: email
+              amount:
+                type: number
+              expiryDate:
+                type: string
+                format: date
+              reason:
+                type: string

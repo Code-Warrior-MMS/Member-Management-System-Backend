@@ -17,6 +17,25 @@ services:
       timeout: 5s
       retries: 5
 
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: cw-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: cw-mailpit
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web Inbox UI
+
   auth-service:
     build:
       context: ./src/auth-service
@@ -32,6 +51,123 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  registration-service:
+    build:
+      context: ./src/registration-service
+      dockerfile: Dockerfile
+    container_name: cw-registration-service
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgresql://cw_admin:cw_secret_password@postgres:5432/member_management
+      JWT_SECRET: code_warrior_dev_jwt_secret_2026
+      JWT_EXPIRES_IN: 24h
+      AUTH_SERVICE_URL: http://auth-service:3001
+      NOTIFICATION_SERVICE_URL: http://notification-service:3006
+    ports:
+      - "3002:3002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  approval-service:
+    build:
+      context: ./src/approval-service
+      dockerfile: Dockerfile
+    container_name: cw-approval-service
+    environment:
+      PORT: 3003
+      DATABASE_URL: postgresql://cw_admin:cw_secret_password@postgres:5432/member_management
+      AUTH_SERVICE_URL: http://auth-service:3001
+      REGISTRATION_SERVICE_URL: http://registration-service:3002
+      NOTIFICATION_SERVICE_URL: http://notification-service:3006
+    ports:
+      - "3003:3003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  plan-fee-service:
+    build:
+      context: ./src/plan-fee-service
+      dockerfile: Dockerfile
+    container_name: cw-plan-fee-service
+    environment:
+      PORT: 3004
+      DATABASE_URL: postgresql://cw_admin:cw_secret_password@postgres:5432/member_management
+      AUTH_SERVICE_URL: http://auth-service:3001
+      NOTIFICATION_SERVICE_URL: http://notification-service:3006
+    ports:
+      - "3004:3004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  payment-adapter:
+    build:
+      context: ./src/payment-adapter
+      dockerfile: Dockerfile
+    container_name: cw-payment-adapter
+    environment:
+      PORT: 3005
+      DATABASE_URL: postgresql://cw_admin:cw_secret_password@postgres:5432/member_management
+      AUTH_SERVICE_URL: http://auth-service:3001
+      PLAN_FEE_SERVICE_URL: http://plan-fee-service:3004
+      REGISTRATION_SERVICE_URL: http://registration-service:3002
+      NOTIFICATION_SERVICE_URL: http://notification-service:3006
+    ports:
+      - "3005:3005"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+
+  notification-service:
+    build:
+      context: ./src/notification-service
+      dockerfile: Dockerfile
+    container_name: cw-notification-service
+    environment:
+      PORT: 3006
+      DATABASE_URL: postgresql://cw_admin:cw_secret_password@postgres:5432/member_management
+      RABBITMQ_URL: amqp://rabbitmq:5672
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      MAIL_FROM: notifications@codewarrior.org
+      AUTH_SERVICE_URL: http://auth-service:3001
+    ports:
+      - "3006:3006"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  report-service:
+    build:
+      context: ./src/report-service
+      dockerfile: Dockerfile
+    container_name: cw-report-service
+    environment:
+      PORT: 3007
+      DATABASE_URL: postgresql://cw_admin:cw_secret_password@postgres:5432/member_management
+      AUTH_SERVICE_URL: http://auth-service:3001
+    ports:
+      - "3007:3007"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
 
 volumes:
   postgres_data:

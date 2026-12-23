@@ -13,10 +13,16 @@ jobs:
       run:
         working-directory: ./src/auth-service
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref }}
-          fetch-depth: 0
+      - name: Checkout repository (SHA-256)
+        working-directory: .
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECKOUT_REF: ${{ github.head_ref || github.ref }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${CHECKOUT_REF}"
+          git checkout --detach FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -32,10 +38,16 @@ jobs:
       run:
         working-directory: ./src/registration-service
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref }}
-          fetch-depth: 0
+      - name: Checkout repository (SHA-256)
+        working-directory: .
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECKOUT_REF: ${{ github.head_ref || github.ref }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${CHECKOUT_REF}"
+          git checkout --detach FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
